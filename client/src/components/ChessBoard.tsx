@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useChess } from "@/lib/stores/useChess";
 import { ChessLogic } from "@/lib/chess/chessLogic";
 import { ChessAI } from "@/lib/chess/chessAI";
+import { useChessSounds } from "@/hooks/useChessSounds";
 import type { Position, Piece } from "@/lib/stores/useChess";
 
 const PIECE_SYMBOLS = {
@@ -30,6 +31,8 @@ export function ChessBoard() {
   const [validMoves, setValidMoves] = useState<Position[]>([]);
   const [localSelectedSquare, setLocalSelectedSquare] = useState<Position | null>(null);
   const [draggedPiece, setDraggedPiece] = useState<{ piece: Piece; from: Position } | null>(null);
+  const [capturingPiece, setCapturingPiece] = useState<Position | null>(null);
+  const { playCapture, playMove, playWin } = useChessSounds();
 
   // Check game state after each move
   useEffect(() => {
@@ -38,6 +41,11 @@ export function ChessBoard() {
     const inStalemate = ChessLogic.isStalemate(board, currentPlayer);
     
     setGameState(inCheck, inCheckmate, inStalemate);
+
+    // Play win sound on checkmate
+    if (inCheckmate) {
+      playWin();
+    }
 
     // AI move after player moves
     if (currentPlayer === 'b' && !inCheckmate && !inStalemate && !isAIThinking) {
@@ -96,11 +104,22 @@ export function ChessBoard() {
     }
   };
 
-  const handleMove = (from: Position, to: Position) => {
+  const handleMove = async (from: Position, to: Position) => {
     const piece = board[from.row][from.col];
     const captured = board[to.row][to.col];
     
     if (!piece) return;
+
+    // Play sound and trigger animation if capturing
+    if (captured) {
+      playCapture();
+      setCapturingPiece(to);
+      // Wait for capture animation
+      await new Promise(resolve => setTimeout(resolve, 300));
+      setCapturingPiece(null);
+    } else {
+      playMove();
+    }
 
     // Create new board
     const newBoard = board.map(row => [...row]);
@@ -192,6 +211,7 @@ export function ChessBoard() {
               const isLight = (rowIndex + colIndex) % 2 === 0;
               const highlighted = isSquareHighlighted(rowIndex, colIndex);
               const selected = isSquareSelected(rowIndex, colIndex);
+              const isCapturing = capturingPiece?.row === rowIndex && capturingPiece?.col === colIndex;
               
               return (
                 <div
@@ -214,8 +234,9 @@ export function ChessBoard() {
                       onDragStart={(e) => handleDragStart(e, rowIndex, colIndex)}
                       onDragEnd={handleDragEnd}
                       className={`
-                        select-none
+                        select-none transition-all duration-300
                         ${piece.color === currentPlayer && currentPlayer === 'w' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}
+                        ${isCapturing ? 'animate-capture' : ''}
                       `}
                     >
                       {PIECE_SYMBOLS[piece.color][piece.type]}
