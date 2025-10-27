@@ -28,6 +28,7 @@ export function ChessBoard() {
   } = useChess();
 
   const [validMoves, setValidMoves] = useState<Position[]>([]);
+  const [localSelectedSquare, setLocalSelectedSquare] = useState<Position | null>(null);
   const [draggedPiece, setDraggedPiece] = useState<{ piece: Piece; from: Position } | null>(null);
 
   // Check game state after each move
@@ -67,27 +68,31 @@ export function ChessBoard() {
     const clickedPos = { row, col };
 
     // If a square is already selected
-    if (selectedSquare) {
+    if (localSelectedSquare) {
       // Check if clicked position is a valid move
       const isValidMove = validMoves.some(
         move => move.row === row && move.col === col
       );
 
       if (isValidMove) {
-        handleMove(selectedSquare, clickedPos);
+        handleMove(localSelectedSquare, clickedPos);
         setValidMoves([]);
+        setLocalSelectedSquare(null);
       } else if (clickedPiece && clickedPiece.color === currentPlayer) {
         // Select different piece
         const moves = ChessLogic.getValidMoves(board, clickedPos, true);
         setValidMoves(moves);
+        setLocalSelectedSquare(clickedPos);
       } else {
         // Deselect
         setValidMoves([]);
+        setLocalSelectedSquare(null);
       }
     } else if (clickedPiece && clickedPiece.color === currentPlayer) {
       // Select piece
       const moves = ChessLogic.getValidMoves(board, clickedPos, true);
       setValidMoves(moves);
+      setLocalSelectedSquare(clickedPos);
     }
   };
 
@@ -174,7 +179,8 @@ export function ChessBoard() {
   };
 
   const isSquareSelected = (row: number, col: number) => {
-    return draggedPiece?.from.row === row && draggedPiece?.from.col === col;
+    return (draggedPiece?.from.row === row && draggedPiece?.from.col === col) ||
+           (localSelectedSquare?.row === row && localSelectedSquare?.col === col);
   };
 
   return (
