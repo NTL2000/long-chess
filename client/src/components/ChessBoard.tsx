@@ -32,6 +32,7 @@ export function ChessBoard() {
   const [localSelectedSquare, setLocalSelectedSquare] = useState<Position | null>(null);
   const [draggedPiece, setDraggedPiece] = useState<{ piece: Piece; from: Position } | null>(null);
   const [capturingPiece, setCapturingPiece] = useState<Position | null>(null);
+  const [isAnimating, setIsAnimating] = useState(false);
   const { playCapture, playMove, playWin } = useChessSounds();
 
   // Check game state after each move
@@ -63,14 +64,14 @@ export function ChessBoard() {
     const bestMove = ChessAI.getBestMove(board, 'b', depth);
     
     if (bestMove) {
-      handleMove(bestMove.from, bestMove.to);
+      await handleMove(bestMove.from, bestMove.to);
     }
     
     setIsAIThinking(false);
   };
 
-  const handleSquareClick = (row: number, col: number) => {
-    if (isAIThinking || currentPlayer === 'b') return;
+  const handleSquareClick = async (row: number, col: number) => {
+    if (isAIThinking || currentPlayer === 'b' || isAnimating) return;
     
     const clickedPiece = board[row][col];
     const clickedPos = { row, col };
@@ -83,7 +84,7 @@ export function ChessBoard() {
       );
 
       if (isValidMove) {
-        handleMove(localSelectedSquare, clickedPos);
+        await handleMove(localSelectedSquare, clickedPos);
         setValidMoves([]);
         setLocalSelectedSquare(null);
       } else if (clickedPiece && clickedPiece.color === currentPlayer) {
@@ -109,6 +110,9 @@ export function ChessBoard() {
     const captured = board[to.row][to.col];
     
     if (!piece) return;
+
+    // Lock interactions during animation
+    setIsAnimating(true);
 
     // Play sound and trigger animation if capturing
     if (captured) {
@@ -141,10 +145,13 @@ export function ChessBoard() {
     // Update board and switch player
     setBoard(newBoard);
     setCurrentPlayer(currentPlayer === 'w' ? 'b' : 'w');
+
+    // Unlock interactions
+    setIsAnimating(false);
   };
 
   const handleDragStart = (e: React.DragEvent, row: number, col: number) => {
-    if (isAIThinking || currentPlayer === 'b') {
+    if (isAIThinking || currentPlayer === 'b' || isAnimating) {
       e.preventDefault();
       return;
     }
@@ -170,7 +177,7 @@ export function ChessBoard() {
     e.dataTransfer.dropEffect = 'move';
   };
 
-  const handleDrop = (e: React.DragEvent, row: number, col: number) => {
+  const handleDrop = async (e: React.DragEvent, row: number, col: number) => {
     e.preventDefault();
     
     if (!draggedPiece) return;
@@ -181,7 +188,7 @@ export function ChessBoard() {
     );
 
     if (isValidMove) {
-      handleMove(draggedPiece.from, to);
+      await handleMove(draggedPiece.from, to);
     }
 
     setDraggedPiece(null);
@@ -230,12 +237,12 @@ export function ChessBoard() {
                 >
                   {piece && (
                     <div
-                      draggable={piece.color === currentPlayer && currentPlayer === 'w' && !isAIThinking}
+                      draggable={piece.color === currentPlayer && currentPlayer === 'w' && !isAIThinking && !isAnimating}
                       onDragStart={(e) => handleDragStart(e, rowIndex, colIndex)}
                       onDragEnd={handleDragEnd}
                       className={`
                         select-none transition-all duration-300
-                        ${piece.color === currentPlayer && currentPlayer === 'w' ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}
+                        ${piece.color === currentPlayer && currentPlayer === 'w' && !isAnimating ? 'cursor-grab active:cursor-grabbing' : 'cursor-default'}
                         ${isCapturing ? 'animate-capture' : ''}
                       `}
                     >
